@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Brass synth</title>
+<meta name="claude:search" content="A playable trumpet synthesizer for the phone with a polished brass look. The left hand picks the harmonic, from low C to high C, and the right hand works three piston valves. A dial shows the note and how hard it is blown. It can also be played by blowing into the microphone where the browser allows it. Also known as a virtual trumpet or wind synth.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8923a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Josefin+Sans:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2b1603;--hi:#fff2bf;--lt:#f0cd78;--br:#d19a3c;--dk:#8f5a18;--sh:#4a2a0a;--felt:#a3161c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color:var(--ink);font:600 16px/1.3 "Josefin Sans",Futura,"Avenir Next",sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;
+ background:repeating-linear-gradient(90deg,#fff1 0 1px,#0000 1px 3px,#5a300a12 3px 4px),linear-gradient(115deg,#a86f22,#e9c36a 22%,#c08631 40%,#f4d98d 58%,#b77d2a 76%,#dcae52)}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+main{height:100dvh;max-width:1200px;margin:auto;display:grid;gap:10px;
+ padding:max(8px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+ grid-template:"top top top" auto "lip dial valves" minmax(0,1fr)/minmax(0,1.1fr) minmax(140px,.62fr) minmax(0,1.1fr)}
+header{grid-area:top;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#sounds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+#sounds button,#blow{flex:none;min-height:44px;padding:3px 15px 0;border-radius:22px;border:1px solid var(--sh);background:linear-gradient(var(--hi),var(--lt) 30%,var(--br) 65%,var(--dk));box-shadow:0 2px 3px #3a1d0466}
+#sounds button[aria-pressed=true]{background:linear-gradient(#5c3510,#2b1603);color:var(--hi);box-shadow:inset 0 2px 5px #000}
+#sounds button:disabled{cursor:default;color:#4a2a0a;background:none;box-shadow:none;border:1px dashed #4a2a0a99}
+#blow{display:flex;gap:8px;align-items:center}
+#blow::before{content:"";width:11px;height:11px;margin-top:-3px;border-radius:50%;background:#5b1a10;box-shadow:inset 0 1px 2px #000}
+#blow[aria-pressed=true]::before{background:#ff4a36;box-shadow:0 0 8px #ff4a36}
+#lip,#valves{touch-action:none}
+/* left hand: harmonics */
+#lip{grid-area:lip;display:grid;grid-auto-rows:minmax(0,1fr);gap:3px;padding:6px;border-radius:16px;background:#2b1603;box-shadow:inset 0 3px 10px #000,0 1px 0 #fff6}
+#lip div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;border-radius:99px;cursor:pointer;overflow:hidden;
+ background:linear-gradient(var(--dk),var(--lt) 18%,var(--hi) 30%,var(--br) 58%,var(--dk) 86%,#b98433)}
+#lip b{font-size:clamp(19px,5dvh,30px);line-height:1;padding-top:.15em;width:2.1em;position:relative}
+#lip small{font-size:15px;padding-top:.2em;position:relative}
+#lip svg{flex:1;height:64%;fill:#4a2a0a26;stroke:#4a2a0a99;stroke-width:1.5;overflow:visible}
+#lip .on{background:linear-gradient(#d9a441,#fff8dc 22%,#fffdf2 40%,#ffe39a 70%,#d9a441);box-shadow:0 0 16px #ffdf8f}
+#lip .on svg{fill:#a3161c40;stroke:var(--felt)}
+/* dial */
+#dial{grid-area:dial;display:grid;align-content:center;justify-items:center;gap:8px;text-align:center}
+#dial svg{width:100%;max-width:230px;max-height:62dvh;display:block;filter:drop-shadow(0 4px 5px #3a1d0488)}
+#dial text{font-family:Limelight,"Josefin Sans",serif;text-anchor:middle;fill:var(--ink)}
+#dial #conc{font:600 13px "Josefin Sans",Futura,sans-serif}
+#needle{transform-origin:100px 100px;transform:rotate(-120deg)}
+#say{margin:0;font-size:15px;min-height:2.6em;text-wrap:balance}
+/* right hand: valves */
+#valves{grid-area:valves;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:440px;width:100%;justify-self:end}
+.v{position:relative;cursor:pointer;overflow:hidden}
+.v *{position:absolute;pointer-events:none}
+.p{inset:5% 0 0;transition:transform .045s linear}
+.on .p{transform:translateY(min(9dvh,46px))}
+.head{left:50%;top:0;width:min(88%,92px);height:min(13dvh,54px);transform:translateX(-50%);border-radius:50%/42%;background:linear-gradient(90deg,var(--dk),var(--hi) 28%,var(--br) 62%,var(--sh));box-shadow:0 5px 6px #3a1d0477}
+.head i{inset:7% 9% 34%;border-radius:50%;background:radial-gradient(ellipse at 35% 25%,#fff,#f6eee6 35%,#d9e4e3 60%,#e8d3dc 80%,#bfae9d);box-shadow:inset 0 -2px 4px #6b4a2a88}
+.stem{left:50%;top:min(12dvh,50px);width:16px;height:60%;margin-left:-8px;background:linear-gradient(90deg,#6b6660,#fff 35%,#b9b4ab 65%,#57524c)}
+.cap{left:50%;top:38%;width:min(92%,100px);height:24px;transform:translateX(-50%);border-radius:7px;z-index:1;box-shadow:0 3px 4px #3a1d0488;
+ background:repeating-linear-gradient(90deg,#0000 0 3px,#4a2a0a55 3px 5px),linear-gradient(90deg,var(--sh),var(--hi) 28%,var(--br) 60%,var(--sh))}
+.case{left:50%;top:calc(38% + 20px);bottom:0;width:min(80%,86px);transform:translateX(-50%);border-radius:0 0 12px 12px;display:grid;place-items:center;font:400 clamp(26px,9dvh,46px)/1 Limelight,serif;color:#4a2a0acc;text-shadow:0 1px 0 #fff8;
+ background:linear-gradient(90deg,var(--sh),var(--br) 12%,var(--hi) 30%,var(--lt) 45%,var(--br) 68%,var(--dk) 88%,#b98433)}
+.on .head{box-shadow:0 1px 2px #3a1d04aa}
+/* start */
+#start{position:fixed;z-index:5;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:20px;text-align:center;background:#2b1603d9;color:var(--hi)}
+#start[hidden]{display:none}
+#start h1{margin:0;font:400 clamp(40px,11vmin,64px)/1 Limelight,serif;color:var(--lt)}
+#start p{margin:0;max-width:34ch;font-size:17px}
+#start div{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#start button{min-height:54px;padding:4px 26px 0;border-radius:27px;color:var(--ink);font-size:18px;background:linear-gradient(var(--hi),var(--lt) 30%,var(--br) 65%,var(--dk));box-shadow:0 3px 8px #000}
+#start :focus-visible{outline-color:#fff}
+@media(max-aspect-ratio:1/1){
+ main{grid-template:"top top" auto "dial dial" auto "lip valves" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}
+ #dial{grid-template-columns:auto minmax(0,1fr);text-align:start;gap:14px;justify-items:start;align-items:center}
+ #dial svg{width:min(38vw,22dvh)}
+ #lip div{padding:0 11px}
+ .head{height:min(13dvh,40px)}.stem{top:36px}
+}
+@media(prefers-reduced-motion:reduce){.p{transition:none}}
+</style></head><body>
+<main>
+<header><div id="sounds" role="group" aria-label="Sound"></div><button id="blow" aria-pressed="false">Blow</button></header>
+<div id="lip" role="group" aria-label="Left hand: harmonic"></div>
+<div id="dial">
+<svg viewBox="0 0 200 200" role="img" aria-label="Note and breath dial">
+<defs><linearGradient id="rim" x2="1" y2="1"><stop stop-color="#fff2bf"/><stop offset=".35" stop-color="#c08631"/><stop offset=".6" stop-color="#f0cd78"/><stop offset="1" stop-color="#6b3f10"/></linearGradient></defs>
+<circle cx="100" cy="100" r="98" fill="url(#rim)" stroke="#4a2a0a"/><circle cx="100" cy="100" r="84" fill="#fffaf0" stroke="#4a2a0a" stroke-width="2"/>
+<g id="ticks" stroke="#2b1603" stroke-width="2.5"></g>
+<g id="needle"><path d="M97 42 L100 20 L103 42Z" fill="#a3161c" stroke="#a3161c" stroke-width="3" stroke-linejoin="round"/></g>
+<text id="note" x="100" y="121" font-size="58">G</text><text id="conc" x="100" y="150"></text>
+</svg>
+<p id="say" aria-live="polite"></p>
+</div>
+<div id="valves" role="group" aria-label="Right hand: valves"></div>
+</main>
+<div id="start"><h1>Brass synth</h1><p>Left hand picks the harmonic. Right hand works the valves.</p><div><button id="go">Play by touch</button><button id="goblow">Play by blowing</button></div></div>
+<script>
+const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+/* ---- the instrument: a B flat trumpet ---- */
+const OPEN={8:84,7:82,6:79,5:76,4:72,3:67,2:60};      // harmonic -> written MIDI note, no valves
+const DROP=[2,1,3];                                   // semitones each valve lowers
+const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const PARTIALS=[8,7,6,5,4,3,2];
+// Add a sound: give it ready:true and a `wave` (harmonic strengths). See sound() for how it is filtered.
+const SOUNDS=[{name:'Trumpet',ready:true,wave:n=>1/(1+(n/5)**2.2)},{name:'Square'},{name:'Saw'},{name:'Triangle'},{name:'Sine'}];
+const TOUCH='Hold a harmonic, press the valves.',BLOW='Pick a harmonic, then blow.';
+let lip=3,held=false,down=[false,false,false],mode='touch',breath=0;   // mode: touch | setup | blow
+const written=p=>OPEN[p]-down.reduce((s,d,i)=>s+(d?DROP[i]:0),0);
+const name=m=>NAMES[m%12],full=m=>name(m)+(Math.floor(m/12)-1);
+
+/* ---- drawing ---- */
+$('sounds').innerHTML=SOUNDS.map((s,i)=>`<button aria-pressed="${!i}" ${s.ready?'':'disabled title="Coming later"'}>${s.name}</button>`).join('');
+const wave=n=>{let a='',b='';for(let i=0;i<=80;i++){const y=17*Math.sin(Math.PI*n*i/80);a+=`${i?'L':'M'}${i*2.5} ${(20-y).toFixed(1)}`;b=`L${i*2.5} ${(20+y).toFixed(1)}`+b}return a+b+'Z'};
+$('lip').innerHTML=PARTIALS.map(p=>`<div data-p="${p}"><b></b><svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${wave(p)}"/></svg><small>${p}</small></div>`).join('');
+$('valves').innerHTML=[1,2,3].map(n=>`<div class="v"><div class="p"><div class="stem"></div><div class="head"><i></i></div></div><div class="cap"></div><div class="case">${n}</div></div>`).join('');
+$('ticks').innerHTML=Array.from({length:13},(_,i)=>`<path d="M100 20v${i%3?6:11}" transform="rotate(${-120+i*20} 100 100)"/>`).join('');
+const slots=[...$('lip').children],pistons=[...$('valves').children];
+function draw(){
+  for(const s of slots){s.firstChild.textContent=name(written(+s.dataset.p));s.classList.toggle('on',+s.dataset.p===lip&&(held||mode!=='touch'))}
+  pistons.forEach((v,i)=>v.classList.toggle('on',down[i]));
+  const w=written(lip);$('note').textContent=name(w);$('conc').textContent='sounds '+full(w-2);
+}
+const needle=x=>$('needle').style.transform=`rotate(${-120+240*clamp(x,0,1)}deg)`;
+const say=t=>$('say').textContent=t;
+
+/* ---- sound ---- */
+let ctx,osc,noiseBand,tone,amp,vib,out;
+function audio(){
+  if(ctx){if(ctx.state!=='running')ctx.resume().catch(()=>{});return}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}   // iPhone: play even when muted
+  ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  const filter=(type,f,q=.7,g=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=g;return b},gain=v=>{const g=ctx.createGain();g.gain.value=v;return g};
+  const N=40,re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++)im[n]=SOUNDS[0].wave(n);
+  osc=ctx.createOscillator();osc.setPeriodicWave(ctx.createPeriodicWave(re,im));
+  tone=filter('lowpass',900,.8);amp=gain(0);out=gain(.55);
+  osc.connect(tone).connect(filter('peaking',1300,1,5)).connect(amp);
+  // vibrato that fades in on long notes
+  const lfo=ctx.createOscillator();lfo.frequency.value=5.3;vib=gain(0);lfo.connect(vib).connect(osc.detune);lfo.start();
+  // a little air in the tone
+  const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const air=ctx.createBufferSource();air.buffer=buf;air.loop=true;noiseBand=filter('bandpass',1500,.8);air.connect(noiseBand).connect(gain(.035)).connect(amp);air.start();
+  // small room
+  const il=Math.floor(ctx.sampleRate*1.3),ir=ctx.createBuffer(2,il,ctx.sampleRate);for(let c=0;c<2;c++){const r=ir.getChannelData(c);for(let i=0;i<il;i++)r[i]=(Math.random()*2-1)*(1-i/il)**4}
+  const room=ctx.createConvolver();room.buffer=ir;const comp=ctx.createDynamicsCompressor();
+  amp.connect(out);out.connect(comp);out.connect(room).connect(gain(.22)).connect(comp);comp.connect(ctx.destination);
+  osc.start();pitch(0);ctx.resume().catch(()=>{});
+}
+const hz=()=>440*2**((written(lip)-2-69)/12);
+function pitch(glide=.008){if(ctx){const f=hz(),t=ctx.currentTime;osc.frequency.cancelScheduledValues(t);glide?osc.frequency.setTargetAtTime(f,t,glide):osc.frequency.setValueAtTime(f,t);noiseBand.frequency.setTargetAtTime(f*2.5,t,.01)}}
+let loud=0;
+function level(l,t=ctx.currentTime,tc=l>loud?.012:.035){  // harder blowing is louder and brighter
+  amp.gain.setTargetAtTime(l**1.3*.8,t,tc);
+  tone.frequency.setTargetAtTime(Math.min(700+hz()*(.6+6.5*l*l),11000),t,tc*1.4);loud=l;
+}
+function hush(){const t=ctx.currentTime;for(const p of[amp.gain,tone.frequency,vib.gain,osc.detune])p.cancelScheduledValues(t)}
+function attack(){                                      // tongued start: scoop up, burst, settle
+  const t=ctx.currentTime;pitch(0);osc.detune.setValueAtTime(-55,t);osc.detune.setTargetAtTime(0,t,.018);
+  vib.gain.setValueAtTime(0,t);vib.gain.setTargetAtTime(9,t+.45,.35);
+}
+function touchOn(){if(!ctx)return;hush();attack();level(.95);level(.74,ctx.currentTime+.07,.06);needle(.74)}
+function off(){if(ctx){hush();level(0)}needle(0)}
+
+/* ---- playing ---- */
+function setLip(p){
+  if(p===null){if(!held)return;held=false;if(mode==='touch')off();draw();return}
+  const was=held,moved=p!==lip;lip=p;held=true;
+  if(mode==='touch'&&!was)touchOn();else if(moved)pitch(.014);   // sliding between harmonics is a lip slur
+  draw();
+}
+function setValves(d){if(d.some((x,i)=>x!==down[i])){down=d;pitch();draw()}}
+const lips=new Map,fingers=new Map,keys=new Set;
+const refreshLip=()=>{const k=[...keys].filter(k=>k in OPEN).pop();setLip(lips.size?[...lips.values()].pop():k?+k:null)};
+const refreshValves=()=>setValves([0,1,2].map(i=>[...fingers.values()].includes(i)||keys.has('jkl'[i])));
+const pickLip=e=>{const r=$('lip').getBoundingClientRect(),y=clamp((e.clientY-r.top)/r.height*7,0,6.99),old=PARTIALS.indexOf(lips.get(e.pointerId));
+  return old>=0&&y>old-.15&&y<old+1.15?PARTIALS[old]:PARTIALS[Math.floor(y)]};   // small overlap so an edge does not flutter
+const pickValve=e=>{const r=$('valves').getBoundingClientRect();return clamp(Math.floor((e.clientX-r.left)/r.width*3),0,2)};
+for(const[id,map,pick,refresh]of[['lip',lips,pickLip,refreshLip],['valves',fingers,pickValve,refreshValves]]){
+  const el=$(id);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch{}map.set(e.pointerId,pick(e));refresh()});
+  el.addEventListener('pointermove',e=>{if(map.has(e.pointerId)){const v=pick(e);if(v!==map.get(e.pointerId)){map.set(e.pointerId,v);refresh()}}});
+  for(const t of['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,e=>{if(map.delete(e.pointerId))refresh()});
+  el.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+}
+const started=()=>$('start').hidden;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!started())return;if(k in OPEN||'jkl'.includes(k)){keys.delete(k);keys.add(k);refreshLip();refreshValves()}});
+addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase())){refreshLip();refreshValves()}});
+function letGo(){lips.clear();fingers.clear();keys.clear();refreshLip();refreshValves()}
+addEventListener('blur',letGo);document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(mode!=='touch')stopBlow(TOUCH)}});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointerup',()=>{if(started())audio()});
+
+/* ---- blowing ----
+   Breath on a microphone is mostly a deep rumble, below about 110 Hz. The lowest note here is 165 Hz,
+   so listening only to that rumble keeps the synth's own sound from holding a note on. */
+let stream,source,ear,data,quiet=0,full100=0,turn=0,playing=false;
+const rumble=()=>{ear.getFloatTimeDomainData(data);let s=0;for(const x of data)s+=x*x;return Math.sqrt(s/data.length)+1e-7};
+const frame=()=>new Promise(requestAnimationFrame);
+async function listen(ms,seen){const a=[],end=performance.now()+ms;while(performance.now()<end){await frame();a.push(rumble());if(seen?.(a))break}return a}
+const mid=(a,q)=>[...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*q)];
+function stopBlow(msg){
+  turn++;stream?.getTracks().forEach(t=>t.stop());source?.disconnect();stream=source=null;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  mode='touch';playing=false;breath=0;off();$('blow').setAttribute('aria-pressed',false);say(msg);draw();
+}
+async function startBlow(){
+  audio();off();const me=++turn;mode='setup';$('blow').setAttribute('aria-pressed',true);say('Allow the microphone…');draw();
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw 0;
+    try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch{}
+    const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(me!==turn){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;s.getAudioTracks()[0].onended=()=>{if(me===turn)stopBlow('The microphone stopped. Touch still works.')};
+    await ctx.resume();source=ctx.createMediaStreamSource(s);
+  }catch{if(me===turn)stopBlow('No microphone here. Touch still works.');return}
+  let n=source;for(const[t,f]of[['highpass',22],['lowpass',105],['lowpass',105],['lowpass',105]]){const b=ctx.createBiquadFilter();b.type=t;b.frequency.value=f;b.Q.value=.7;n.connect(b);n=b}
+  ear=ctx.createAnalyser();ear.fftSize=1024;data=new Float32Array(1024);n.connect(ear);
+  say('Stay quiet for a second…');await listen(500);if(me!==turn)return;
+  quiet=mid(await listen(1000),.8);if(me!==turn)return;
+  say('Now blow at the microphone, long and steady.');
+  const loudOnes=a=>a.filter(x=>x>quiet*4),enough=a=>loudOnes(a).length>=35;
+  const a=await listen(9000,enough);if(me!==turn)return;
+  if(!enough(a)){stopBlow('I could not hear a blow. Get closer to the microphone and tap Blow again.');return}
+  full100=Math.max(mid(loudOnes(a),.75),quiet*8);
+  mode='blow';say(BLOW);draw();let wait=true;             // let the test blow die away first
+  while(me===turn){
+    await frame();if(me!==turn)return;
+    const lo=Math.log(quiet*2.5),x=clamp((Math.log(rumble())-lo)/(Math.log(full100)-lo),0,1);
+    if(wait){if(x<.05)wait=false;else continue}
+    breath+=(x-breath)*(x>breath?.55:.3);
+    if(!playing&&breath>.16){playing=true;hush();attack()}
+    else if(playing&&breath<.07){playing=false;hush();level(0)}
+    if(playing)level(.25+.75*breath);
+    needle(breath);
+  }
+}
+$('blow').onclick=()=>mode==='touch'?startBlow():stopBlow(TOUCH);
+$('go').onclick=()=>{$('start').hidden=true;audio()};
+$('goblow').onclick=()=>{$('start').hidden=true;startBlow()};
+say(TOUCH);draw();
+/* installable app, only on its own web address */
+if(self===top&&isSecureContext&&location.protocol!=='file:'){for(const[rel,href]of[['manifest','manifest.webmanifest'],['apple-touch-icon','icon-192.png']])document.head.append(Object.assign(document.createElement('link'),{rel,href}));navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+</script>
+</body></html>
