@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Brass synth</title>
-<meta name="claude:search" content="A playable trumpet synthesizer for the phone with a polished brass look. The left hand picks the harmonic, from low C to high C, and the right hand works three piston valves. Sliding the left finger up and down one polished brass surface changes the harmonic, and sliding it sideways blows softer or harder. A dial shows the note and the breath. Also known as a virtual trumpet or wind synth.">
+<meta name="claude:search" content="A playable trumpet synthesizer for the phone with a polished brass look. The left hand picks the harmonic, from low C to high C, and the right hand works three piston valves. Raising the phone blows and climbs through the harmonics, or a finger can slide over one polished brass surface instead. A dial shows the note and the breath. Also known as a virtual trumpet or wind synth.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#c8923a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Josefin+Sans:wght@600;700&display=swap">
@@ -19,8 +19,8 @@ main{height:100dvh;max-width:1200px;margin:auto;display:grid;gap:10px;
  grid-template:"top top top" auto "lip dial valves" minmax(0,1fr)/minmax(0,1.1fr) minmax(140px,.62fr) minmax(0,1.1fr)}
 header{grid-area:top;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #sounds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
-#sounds button{flex:none;min-height:44px;padding:3px 15px 0;border-radius:22px;border:1px solid var(--sh);background:linear-gradient(var(--hi),var(--lt) 30%,var(--br) 65%,var(--dk));box-shadow:0 2px 3px #3a1d0466}
-#sounds button[aria-pressed=true]{background:linear-gradient(#5c3510,#2b1603);color:var(--hi);box-shadow:inset 0 2px 5px #000}
+#sounds button,#tilt{flex:none;min-height:44px;padding:3px 15px 0;border-radius:22px;border:1px solid var(--sh);background:linear-gradient(var(--hi),var(--lt) 30%,var(--br) 65%,var(--dk));box-shadow:0 2px 3px #3a1d0466}
+#sounds button[aria-pressed=true],#tilt[aria-pressed=true]{background:linear-gradient(#5c3510,#2b1603);color:var(--hi);box-shadow:inset 0 2px 5px #000}
 #sounds button:disabled{cursor:default;color:#4a2a0a;background:none;box-shadow:none;border:1px dashed #4a2a0a99}
 #lip,#valves{touch-action:none}
 /* left hand: harmonics */
@@ -37,6 +37,8 @@ header{grid-area:top;display:flex;gap:10px;align-items:center;justify-content:sp
 #dial text{font-family:Limelight,"Josefin Sans",serif;text-anchor:middle;fill:var(--ink)}
 #dial #conc{font:600 13px "Josefin Sans",Futura,sans-serif}
 #needle{transform-origin:100px 100px;transform:rotate(-120deg)}
+#say{margin:0;font-size:15px;text-wrap:balance}#say:empty{display:none}
+.tilting #lip small{display:none}.tilting #lip::after{content:"tap to repeat";position:absolute;right:14px;bottom:7px;font-size:14px}
 /* right hand: valves */
 #valves{grid-area:valves;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:440px;width:100%;justify-self:end}
 .v{position:relative;cursor:pointer;overflow:hidden}
@@ -68,7 +70,7 @@ header{grid-area:top;display:flex;gap:10px;align-items:center;justify-content:sp
 @media(prefers-reduced-motion:reduce){.p{transition:none}}
 </style></head><body>
 <main>
-<header><div id="sounds" role="group" aria-label="Sound"></div></header>
+<header><div id="sounds" role="group" aria-label="Sound"></div><button id="tilt" aria-pressed="false">Tilt</button></header>
 <div id="lip" role="group" aria-label="Left hand: up and down for the harmonic, left and right for breath"><div id="glow"></div><small>soft</small><small>loud</small></div>
 <div id="dial">
 <svg viewBox="0 0 200 200" role="img" aria-label="Note and breath dial">
@@ -78,10 +80,11 @@ header{grid-area:top;display:flex;gap:10px;align-items:center;justify-content:sp
 <g id="needle"><path d="M97 42 L100 20 L103 42Z" fill="#a3161c" stroke="#a3161c" stroke-width="3" stroke-linejoin="round"/></g>
 <text id="note" x="100" y="121" font-size="58">G</text><text id="conc" x="100" y="150"></text>
 </svg>
+<p id="say" aria-live="polite"></p>
 </div>
 <div id="valves" role="group" aria-label="Right hand: valves"></div>
 </main>
-<div id="start"><h1>Brass synth</h1><p>Left hand: slide up for higher notes, slide right to blow harder. Right hand: work the valves.</p><div><button id="go">Play</button></div></div>
+<div id="start"><h1>Brass synth</h1><p>Hold the phone low, almost flat, then tap. Raise it to blow. The higher you raise it, the higher the note.</p><div><button id="gotilt">Play by tilting</button><button id="go">Play by touch</button></div></div>
 <script>
 const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 /* ---- the instrument: a B flat trumpet ---- */
@@ -155,8 +158,9 @@ function setLip(p){
   draw();
 }
 function setValves(d){if(d.some((x,i)=>x!==down[i])){down=d;pitch();draw()}}
+let tilting=false,step=-1;   // step: -1 is silent, 0..6 are harmonics 2..8
 const lips=new Map,fingers=new Map,keys=new Set;
-const refreshLip=()=>{const k=[...keys].filter(k=>k in OPEN).pop();setLip(lips.size?[...lips.values()].pop():k?+k:null)};
+const refreshLip=()=>{const k=[...keys].filter(k=>k in OPEN).pop();setLip(lips.size?[...lips.values()].pop():k?+k:tilting&&step>=0?step+2:null)};
 const refreshValves=()=>setValves([0,1,2].map(i=>[...fingers.values()].includes(i)||keys.has('jkl'[i])));
 const pickLip=e=>{const r=$('lip').getBoundingClientRect(),x=e.clientX-r.left,y=clamp((e.clientY-r.top)/r.height*7,0,6.99),old=PARTIALS.indexOf(lips.get(e.pointerId));
   breath=clamp((x/r.width-.1)/.8,0,1);$('glow').style.transform=`translate(${clamp(x,0,r.width)}px,${clamp(e.clientY-r.top,0,r.height)}px)`;
@@ -164,7 +168,7 @@ const pickLip=e=>{const r=$('lip').getBoundingClientRect(),x=e.clientX-r.left,y=
 const pickValve=e=>{const r=$('valves').getBoundingClientRect();return clamp(Math.floor((e.clientX-r.left)/r.width*3),0,2)};
 for(const[id,map,pick,refresh]of[['lip',lips,pickLip,refreshLip],['valves',fingers,pickValve,refreshValves]]){
   const el=$(id);
-  el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch{}map.set(e.pointerId,pick(e));refresh();if(map===lips)$('glow').classList.add('on')});
+  el.addEventListener('pointerdown',e=>{e.preventDefault();if(tilting&&map===lips){if(held)touchOn();return}try{el.setPointerCapture(e.pointerId)}catch{}map.set(e.pointerId,pick(e));refresh();if(map===lips)$('glow').classList.add('on')});
   el.addEventListener('pointermove',e=>{if(map.has(e.pointerId)){const v=pick(e);if(v!==map.get(e.pointerId)){map.set(e.pointerId,v);refresh()}if(map===lips)blow()}});
   for(const t of['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,e=>{if(map.delete(e.pointerId)){refresh();if(!lips.size)$('glow').classList.remove('on')}});
   el.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
@@ -172,11 +176,56 @@ for(const[id,map,pick,refresh]of[['lip',lips,pickLip,refreshLip],['valves',finge
 const started=()=>$('start').hidden;
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!started())return;if(k in OPEN||'jkl'.includes(k)){keys.delete(k);keys.add(k);if(!lips.size)breath=.7;refreshLip();refreshValves()}});
 addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase())){refreshLip();refreshValves()}});
-function letGo(){lips.clear();$('glow').classList.remove('on');fingers.clear();keys.clear();refreshLip();refreshValves()}
+function letGo(){step=-1;lips.clear();$('glow').classList.toggle('on',tilting);fingers.clear();keys.clear();refreshLip();refreshValves()}
 addEventListener('blur',letGo);document.addEventListener('visibilitychange',()=>{if(document.hidden)letGo()});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerup',()=>{if(started())audio()});
 
+/* ---- blowing by tilt ----
+   Where the phone is when play starts is silence. Raising its far edge starts the note and climbs the harmonics.
+   While it moves fast the harmonic waits, so a jump lands cleanly instead of running through every note between. */
+const say=t=>$('say').textContent=t,REST=10;            // degrees to lift before a note starts
+let zero=null,first=[],size=7,angle=0,speed=0,peak=0,last=0,since=0,axis,sign,watch;
+function rezero(){zero=null;first=[];step=-1;speed=peak=since=0;refreshLip()}
+function onTilt(e){
+  if(e.beta===null||e.gamma===null)return;
+  const R=Math.PI/180,b=e.beta*R,g=e.gamma*R,up=[-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)],t=performance.now();   // which way is up, seen from the phone
+  if(zero===null){                                       // find the screen's own "up" edge, then average the resting angle
+    const turn=((screen.orientation?.angle??window.orientation??0)+360)%360;axis=turn%180?0:1;
+    sign=Math.abs(up[axis])>.12?Math.sign(up[axis]):turn>=180?-1:1;
+  }
+  const raw=Math.atan2(sign*up[axis],up[2])/R;
+  if(zero===null){clearTimeout(watch);first.push(raw);if(first.length<6)return;zero=angle=first.reduce((x,y)=>x+y)/first.length;last=t;
+    size=clamp((95-zero-REST)/7,4,7);say(zero>50?'Start with the phone flatter for more room.':'Raise the phone to blow.');return}
+  const dt=Math.max(t-last,4)/1000,was=angle;last=t;angle+=(raw-angle)*(1-Math.exp(-dt/.022));speed+=(Math.abs(angle-was)/dt-speed)*.5;
+  const y=(angle-zero-REST)/size;
+  $('glow').style.transform=`translate(${$('lip').clientWidth*.6}px,${$('lip').clientHeight*(1-clamp(y/7,0,1))}px)`;
+  const want=y>step-.25&&y<step+1.25?step:clamp(Math.floor(y),-1,6);
+  if(want===step){since=0;peak=0;return}
+  since||=t;peak=Math.max(peak,speed);
+  if(speed<45||t-since>160){
+    if(step<0)breath=clamp(.45+peak/350,.5,1);           // a quick lift is a harder blow
+    step=want;since=0;peak=0;refreshLip();
+  }
+}
+function tiltOff(msg=''){clearTimeout(watch);tilting=false;removeEventListener('deviceorientation',onTilt);rezero();$('glow').classList.remove('on');document.body.classList.remove('tilting');$('tilt').setAttribute('aria-pressed',false);say(msg)}
+// On claude.ai the page asks its host first; anywhere else `perms` stays null.
+let perms=null,allowed=null;
+(async()=>{try{perms=await window.claude?.use?.('permissions')||null;allowed=await perms?.state('motion')}catch{}})();
+const NOTILT='Tilt is not available here. Try your phone\'s browser. Touch still works.';
+async function tiltOn(){
+  audio();
+  try{
+    if(perms&&allowed!=='granted'){say('Allow motion, then tap Tilt.');await perms.request(['motion']);allowed=await perms.state('motion')}
+    const ask=window.DeviceMotionEvent?.requestPermission;
+    if(ask&&await ask.call(DeviceMotionEvent)==='denied')throw 0;   // any other answer: the wait for a first reading decides
+  }catch{tiltOff(NOTILT);return}
+  letGo();tilting=true;rezero();$('glow').classList.add('on');document.body.classList.add('tilting');$('tilt').setAttribute('aria-pressed',true);say('Hold still…');
+  addEventListener('deviceorientation',onTilt);watch=setTimeout(()=>tiltOff(NOTILT),1500);
+}
+addEventListener('orientationchange',()=>{if(tilting)setTimeout(rezero,400)});
+$('tilt').onclick=()=>tilting?tiltOff():tiltOn();
+$('gotilt').onclick=()=>{$('start').hidden=true;tiltOn()};
 $('go').onclick=()=>{$('start').hidden=true;audio()};
 draw();
 /* installable app, only on its own web address */
