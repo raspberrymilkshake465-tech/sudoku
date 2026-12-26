@@ -177,19 +177,20 @@ addEventListener('pointerup',()=>{if(started())audio()});
    Where the phone is when play starts is the lowest harmonic; raising its far edge climbs. While blowing, a fast
    move waits until the phone arrives, so a jump lands cleanly instead of running through every note between. */
 const say=t=>$('say').textContent=t;
-let zero=null,first=[],size=7,angle=0,speed=0,last=0,since=0,axis,sign,watch;
-function rezero(){zero=null;first=[];speed=since=0}
+let zero=null,ready=null,size=7,angle=0,speed=0,last=0,since=0,axis,sign;
+function rezero(){zero=null;speed=since=0}
 function onTilt(e){
-  if(e.beta===null||e.gamma===null)return;
+  if(e.beta==null||e.gamma==null)return;
   const R=Math.PI/180,b=e.beta*R,g=e.gamma*R,up=[-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)],t=performance.now();   // which way is up, seen from the phone
-  if(zero===null){                                       // find the screen's own "up" edge, then average the resting angle
+  if(zero===null){                                       // find the screen's own "up" edge, then take the resting angle from the first reading (a still phone may send only one)
     const turn=((screen.orientation?.angle??window.orientation??0)+360)%360;axis=turn%180?0:1;
     sign=Math.abs(up[axis])>.12?Math.sign(up[axis]):turn>=180?-1:1;
   }
   const raw=Math.atan2(sign*up[axis],up[2])/R;
-  if(zero===null){clearTimeout(watch);first.push(raw);if(first.length<6)return;zero=angle=first.reduce((x,y)=>x+y)/first.length;last=t;
-    size=clamp((90-zero)/6.5,4,7);say(zero>50?'Hold it flatter, then tap Reset tilt.':'');return}
+  if(zero===null){zero=angle=raw;last=t;ready?.();
+    size=clamp((90-zero)/6.5,4,7);say(zero>50?'Hold it flatter, then tap Reset tilt.':'');needle(.5/7);setLip(2);return}
   const dt=Math.max(t-last,4)/1000,was=angle;last=t;angle+=(raw-angle)*(1-Math.exp(-dt/.022));speed+=(Math.abs(angle-was)/dt-speed)*.5;
+  if(!tilting)return;
   const y=(angle-zero)/size+.5,step=lip-2;
   needle(y/7);
   const want=y>step-.25&&y<step+1.25?step:clamp(Math.floor(y),0,6);
@@ -197,20 +198,38 @@ function onTilt(e){
   since||=t;
   if(!held||speed<45||t-since>160){since=0;setLip(want+2)}
 }
-function tiltOff(msg=''){clearTimeout(watch);tilting=false;removeEventListener('deviceorientation',onTilt);rezero();$('tilt').textContent='Use tilt';say(msg);draw()}
-// On claude.ai the page asks its host first; anywhere else `perms` stays null.
+const SLIDE=' Hold Blow and slide up or down instead.',framed=self!==top;
+const NOTILT='No tilt here.'+SLIDE,INAPP='Tilt is blocked here. Open this page in Safari or Chrome.'+SLIDE;
+let attempt=0;                                           // a newer tap cancels an older one; no step may wait forever
+const limit=(p,ms,late)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,late))]);
+function tiltOff(msg=''){tilting=false;removeEventListener('deviceorientation',onTilt);rezero();$('tilt').textContent='Use tilt';say(msg);draw()}
+// On claude.ai the page also needs its host's permission; anywhere else `perms` stays null.
 let perms=null,allowed=null;
-(async()=>{try{perms=await window.claude?.use?.('permissions')||null;allowed=await perms?.state('motion')}catch{}})();
-const NOTILT='No tilt here. Hold Blow and slide up or down.';
+const host=(async()=>{try{perms=await window.claude?.use?.('permissions')||null;allowed=await perms?.state('motion')}catch{}})();
+async function askPhone(){                               // iPhone: must run directly inside the tap
+  const ask=window.DeviceMotionEvent?.requestPermission;if(!ask)return'granted';
+  try{return await limit(ask.call(DeviceMotionEvent),15000,'blocked')}catch{return'blocked'}
+}
+async function listen(){                                 // true once a reading arrives
+  rezero();addEventListener('deviceorientation',onTilt);
+  const ok=await limit(new Promise(r=>ready=()=>r(true)),1500,false);ready=null;return ok;
+}
 async function tiltOn(){
-  audio();
-  try{
-    if(perms&&allowed!=='granted'){say('Allow motion, then tap Use tilt.');await perms.request(['motion']);allowed=await perms.state('motion')}
-    const ask=window.DeviceMotionEvent?.requestPermission;
-    if(ask&&await ask.call(DeviceMotionEvent)==='denied')throw 0;   // any other answer: the wait for a first reading decides
-  }catch{tiltOff(NOTILT);return}
-  letGo();tilting=true;rezero();$('tilt').textContent='Reset tilt';say('Hold still…');
-  addEventListener('deviceorientation',onTilt);watch=setTimeout(()=>tiltOff(NOTILT),1500);
+  const me=++attempt,old=()=>me!==attempt;audio();say('Starting tilt. Allow motion if asked.');
+  const phone=askPhone();                                // before any await, so the tap still counts
+  const answer=await phone;if(old())return;
+  const hostSaysNo=perms&&allowed&&allowed!=='granted';
+  if(answer!=='blocked'&&answer!=='denied'&&!hostSaysNo){
+    const ok=await listen();if(old())return;
+    if(ok){letGo();tilting=true;$('tilt').textContent='Reset tilt';draw();return}
+    removeEventListener('deviceorientation',onTilt);
+  }
+  await limit(host,4000);if(old())return;
+  if(!perms||allowed==='unavailable'||allowed==='granted'){tiltOff(framed?INAPP:NOTILT);return}
+  say('Tap Allow. If the page reloads, tap Play again.');
+  try{await limit(perms.request(['motion']),20000);allowed=await limit(perms.state('motion'),2000,null)}catch{allowed=null}
+  if(old())return;
+  tiltOff(allowed==='granted'?'Allowed. Now tap Use tilt.':INAPP);
 }
 addEventListener('orientationchange',()=>{if(tilting)setTimeout(rezero,400)});
 $('tilt').onclick=()=>tilting?rezero():tiltOn();
